@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#170a0d">
 <title>odev.ai</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000'/%3E%3Ccircle cx='22' cy='25' r='5.5' fill='%23c0182e'/%3E%3Ccircle cx='42' cy='25' r='5.5' fill='%23c0182e'/%3E%3Cpath d='M17 39Q32 53 47 39' fill='none' stroke='%23c0182e' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="odev.ai">
@@ -56,7 +56,7 @@ select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid 
 </head>
 <body>
 <div class="wrap">
-  <a class="brand" href="/" aria-label="odev.ai ana sayfa">
+  <a class="brand" href="./" aria-label="odev.ai ana sayfa">
     <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#000"/><circle cx="22" cy="25" r="5.5" fill="#c0182e"/><circle cx="42" cy="25" r="5.5" fill="#c0182e"/><path d="M17 39Q32 53 47 39" fill="none" stroke="#c0182e" stroke-width="5" stroke-linecap="round"/></svg>
     odev.ai
   </a>
@@ -137,23 +137,33 @@ async function getBooks(){
   return BOOKS;
 }
 const E=m=>{const e=new Error(m);e.kendi=true;return e};
+const CACHE={};
+async function getData(bookId){
+  if(CACHE[bookId]!==undefined)return CACHE[bookId];
+  let r;
+  try{r=await fetch("cozumler-"+bookId+".json",{cache:"no-cache"})}
+  catch(e){throw E("Bağlantı sorunu, tekrar dene.")}
+  if(r.status===404)return null;
+  if(!r.ok)throw E("Çözüm dosyası okunamadı.");
+  try{CACHE[bookId]=JSON.parse(await r.text())}
+  catch(e){throw E("Çözüm dosyası (cozumler-"+bookId+".json) okunamadı.")}
+  return CACHE[bookId];
+}
 async function getItems(bookId,page){
   const p=Number(page);
   if(!Number.isInteger(p)||p<1)throw E("Sayfa numarası geçersiz.");
   const book=(await getBooks()).find(b=>b.id===bookId);
   if(!book)throw E("Bu kitap bulunamadı.");
   if(book.sayfaSayisi&&p>book.sayfaSayisi)throw E("Kitapta bu kadar sayfa yok. Bu kitap "+book.sayfaSayisi+" sayfa.");
-  const hazir=book.hazir||[],bos=book.bos||[];
-  if(hazir.includes(p)){
-    let r;
-    try{r=await fetch("sorular/"+bookId+"/sayfa"+p+".json",{cache:"no-cache"})}
-    catch(e){throw E("Bağlantı sorunu, tekrar dene.")}
-    if(!r.ok)throw E("Çözüm dosyası bulunamadı. Siteyi yayınlarken sorular klasörünü de yüklediğinden emin ol.");
-    try{const d=JSON.parse(await r.text());return Array.isArray(d.sorular)?d.sorular:[]}
-    catch(e){throw E("Çözüm dosyası okunamadı.")}
+  const data=await getData(bookId);
+  if(!data){
+    if((book.hazir||[]).length)throw E("Çözüm dosyası bulunamadı: cozumler-"+bookId+".json dosyasını da siteye yüklemelisin.");
+    throw E("Bu kitabın çözümleri henüz eklenmedi.");
   }
-  if(bos.includes(p))return [];
-  throw E("Bu sayfanın çözümü henüz eklenmedi."+(hazir.length?" Çözümü hazır sayfalar: "+hazir.join(", ")+".":" Bu kitabın çözümleri henüz eklenmedi."));
+  if(data[p])return data[p];
+  if((book.bos||[]).includes(p))return [];
+  const list=Object.keys(data).map(Number).sort((x,y)=>x-y);
+  throw E("Bu sayfanın çözümü henüz eklenmedi. Çözümü hazır sayfalar: "+list.join(", ")+".");
 }
 
 $("#f").addEventListener("submit",async e=>{
