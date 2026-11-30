@@ -162,8 +162,7 @@ async function getItems(bookId,page){
   }
   if(data[p])return data[p];
   if((book.bos||[]).includes(p))return [];
-  const list=Object.keys(data).map(Number).sort((x,y)=>x-y);
-  throw E("Bu sayfanın çözümü henüz eklenmedi. Çözümü hazır sayfalar: "+list.join(", ")+".");
+  throw E("Bu sayfa sistemde bulunamadı.");
 }
 
 $("#f").addEventListener("submit",async e=>{
